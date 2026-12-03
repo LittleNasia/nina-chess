@@ -12,6 +12,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct BookPosition
@@ -33,6 +34,7 @@ public:
 	forceinline Book(const std::string& path);
 
 	forceinline Position GetRandomPosition(const int ply, Xorshift64& rng) const;
+	forceinline std::pair<Position, int> GetRandomPositionUniform(Xorshift64& rng) const;
 	forceinline bool HasPositionsAtPly(const int ply) const;
 	forceinline int GetNumPositionsAtPly(const int ply) const;
 	forceinline std::vector<int> GetAvailablePlies() const;
@@ -126,6 +128,24 @@ forceinline Position Book::GetRandomPosition(const int ply, Xorshift64& rng) con
 	std::uniform_int_distribution<size_t> dist(0, static_cast<size_t>(numPositions) - 1);
 	const size_t index = static_cast<size_t>(getStartIndex(ply)) + dist(rng);
 	return convertToPosition(m_Positions[index]);
+}
+
+forceinline std::pair<Position, int> Book::GetRandomPositionUniform(Xorshift64& rng) const
+{
+	const size_t numPositions = m_Positions.size();
+	if (numPositions == 0)
+		throw std::runtime_error("The book has no positions");
+
+	std::uniform_int_distribution<size_t> dist(0, numPositions - 1);
+	const size_t index = dist(rng);
+	for (int ply = 1; ply <= NUM_SLOTS; ply++)
+	{
+		const size_t start = static_cast<size_t>(getStartIndex(ply));
+		const size_t end = static_cast<size_t>(getEndIndex(ply));
+		if (index >= start && index < end)
+			return { convertToPosition(m_Positions[index]), ply };
+	}
+	throw std::runtime_error("Book index does not belong to any slot");
 }
 
 forceinline Position Book::convertToPosition(const BookPosition& bookPos) const

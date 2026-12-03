@@ -61,6 +61,18 @@
       <Configuration>Gamegen-AVX512</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Datagen-SSE3|x64">
+      <Configuration>Datagen-SSE3</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Datagen-AVX2|x64">
+      <Configuration>Datagen-AVX2</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Datagen-AVX512|x64">
+      <Configuration>Datagen-AVX512</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
@@ -194,6 +206,31 @@
     <CharacterSet>Unicode</CharacterSet>
     <CLRSupport>false</CLRSupport>
   </PropertyGroup>
+  <!-- Datagen configurations -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Datagen-SSE3|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>false</CLRSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Datagen-AVX2|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>false</CLRSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Datagen-AVX512|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>false</CLRSupport>
+  </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
@@ -241,7 +278,7 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
       <ExceptionHandling>Sync</ExceptionHandling>
-      <FloatingPointModel>Strict</FloatingPointModel>
+      <FloatingPointModel>Fast</FloatingPointModel>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>true</WholeProgramOptimization>
@@ -276,7 +313,7 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
       <ExceptionHandling>Sync</ExceptionHandling>
-      <FloatingPointModel>Strict</FloatingPointModel>
+      <FloatingPointModel>Fast</FloatingPointModel>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>true</WholeProgramOptimization>
@@ -308,7 +345,7 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
       <ExceptionHandling>Sync</ExceptionHandling>
-      <FloatingPointModel>Strict</FloatingPointModel>
+      <FloatingPointModel>Fast</FloatingPointModel>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>true</WholeProgramOptimization>
@@ -341,11 +378,43 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
       <ExceptionHandling>Sync</ExceptionHandling>
-      <FloatingPointModel>Strict</FloatingPointModel>
+      <FloatingPointModel>Fast</FloatingPointModel>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>true</WholeProgramOptimization>
-      <Optimization>Disabled</Optimization>
+      <Optimization>MaxSpeed</Optimization>
+      <UseUnicodeForAssemblerListing>true</UseUnicodeForAssemblerListing>
+      <DisableSpecificWarnings>4324;4061;4820;4514;4355;4626;5027;4625;5026;4623;4710;4711;4714;5045;4715;4062;4530;4577;4007</DisableSpecificWarnings>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <AdditionalOptions>$(CompilerAdditionalOptions) %(AdditionalOptions)</AdditionalOptions>
+      <CallingConvention>$(CustomCallingConvention)</CallingConvention>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <LinkTimeCodeGeneration>UseFastLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <AdditionalOptions>$(LinkerAdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Datagen-SSE3' Or '$(Configuration)'=='Datagen-AVX2' Or '$(Configuration)'=='Datagen-AVX512'">
+    <ClCompile>
+      <WarningLevel>EnableAllWarnings</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions);_DATAGEN;ADD_DEBUG_CODE=$(RunAssertions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <OmitFramePointers>true</OmitFramePointers>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <FloatingPointModel>Fast</FloatingPointModel>
+      <InlineFunctionExpansion>Default</InlineFunctionExpansion>
+      <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <Optimization>MaxSpeed</Optimization>
       <UseUnicodeForAssemblerListing>true</UseUnicodeForAssemblerListing>
       <DisableSpecificWarnings>4324;4061;4820;4514;4355;4626;5027;4625;5026;4623;4710;4711;4714;5045;4715;4062;4530;4577;4007</DisableSpecificWarnings>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -364,12 +433,12 @@
   <!-- ======================== -->
   <!-- SIMD override groups     -->
   <!-- ======================== -->
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug-AVX2' Or '$(Configuration)'=='Release-AVX2' Or '$(Configuration)'=='Test-AVX2' Or '$(Configuration)'=='Bench-AVX2' Or '$(Configuration)'=='Gamegen-AVX2'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug-AVX2' Or '$(Configuration)'=='Release-AVX2' Or '$(Configuration)'=='Test-AVX2' Or '$(Configuration)'=='Bench-AVX2' Or '$(Configuration)'=='Gamegen-AVX2' Or '$(Configuration)'=='Datagen-AVX2'">
     <ClCompile>
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug-AVX512' Or '$(Configuration)'=='Release-AVX512' Or '$(Configuration)'=='Test-AVX512' Or '$(Configuration)'=='Bench-AVX512' Or '$(Configuration)'=='Gamegen-AVX512'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug-AVX512' Or '$(Configuration)'=='Release-AVX512' Or '$(Configuration)'=='Test-AVX512' Or '$(Configuration)'=='Bench-AVX512' Or '$(Configuration)'=='Gamegen-AVX512' Or '$(Configuration)'=='Datagen-AVX512'">
     <ClCompile>
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions102</EnableEnhancedInstructionSet>
     </ClCompile>
@@ -379,22 +448,29 @@
   <!-- ============================================ -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)External/Fathom;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <!-- ======================== -->
   <!-- Source files              -->
   <!-- ======================== -->
   <ItemGroup>
-    <ClCompile Include="SourceFiles/bench_main.cpp" />
-    <ClCompile Include="SourceFiles/game_generation_main.cpp" />
-    <ClCompile Include="SourceFiles/nina-chess.cpp" />
-    <ClCompile Include="SourceFiles/test_main.cpp" />
-    <ClCompile Include="SourceFiles/uci.cpp" />
+    <ClCompile Include="fathom.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <SDLCheck>false</SDLCheck>
+      <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="bench_main.cpp" />
+    <ClCompile Include="game_generation_main.cpp" />
+    <ClCompile Include="nina-chess.cpp" />
+    <ClCompile Include="test_main.cpp" />
+    <ClCompile Include="uci.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="NN/accumulator.h" />
     <ClInclude Include="NN/activation_function.h" />
+    <ClInclude Include="NN/nn_arch.h" />
     <ClInclude Include="Search/alpha_beta.h" />
     <ClInclude Include="Hardware/architecture.h" />
     <ClInclude Include="MoveGen/attacks.h" />
@@ -409,8 +485,10 @@
     <ClInclude Include="Chess/color.h" />
     <ClInclude Include="NN/dense_layer.h" />
     <ClInclude Include="Eval/evaluator.h" />
+    <ClInclude Include="stdendian.h" />
+    <ClInclude Include="tbconfig.h" />
+    <ClInclude Include="tbprobe.h" />
     <ClInclude Include="GameGeneration/game_generation.h" />
-    <ClInclude Include="GameGeneration/game_generation_test.h" />
     <ClInclude Include="Hardware/intrinsics.h" />
     <ClInclude Include="Chess/move_type.h" />
     <ClInclude Include="Chess/piece.h" />
@@ -423,7 +501,7 @@
     <ClInclude Include="Search/perft.h" />
     <ClInclude Include="Chess/position.h" />
     <ClInclude Include="MoveGen/move_gen.h" />
-    <ClInclude Include="Eval/psqt.h" />
+    <ClInclude Include="Eval/nn.h" />
     <ClInclude Include="Core/Engine/rng.h" />
     <ClInclude Include="Search/search.h" />
     <ClInclude Include="Search/SearchContext/SearchCancellationPolicies/search_cancellation_policy.h" />
@@ -444,6 +522,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="cpp.hint" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="NN\LayerSizes.txt" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

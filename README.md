@@ -18,8 +18,7 @@ draw scores get a tiny random variance (+-3.5) so the engine doesn't just shuffl
 
 ### evaluation
 
-PSQT (piece-square tables) with 25 bitboard features fed into an accumulator with tanh activation. the features include all the piece bitboards but also stuff like pin masks, check masks, attacked squares, and per-piece mobility. 
-
+nn does something lllll
 incremental updates in accumulator blatantly stolen from NNUE architecture, everything else is original
 
 ### move generation
@@ -44,7 +43,7 @@ no
 
 ### UCI
 
-standard UCI protocol. `go`, `stop`, `position`, `setoption`, all the usual suspects. configurable hash size and weights file (weights file ignored).
+standard UCI protocol. `go`, `stop`, `position`, `setoption`, all the usual suspects. configurable hash size (not used). 
 
 ### game generation
 

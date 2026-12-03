@@ -6,7 +6,8 @@
 enum class ActivationFunction
 {
 	TANH,
-	RELU
+	RELU,
+	NONE
 };
 
 template<ActivationFunction activationFunction>
@@ -19,5 +20,9 @@ forceinline SimdVector ApplyActivation(SimdVector input)
 	else if constexpr (activationFunction == ActivationFunction::TANH)
 	{
 		return SimdTanh(input);
+	}
+	else
+	{
+		return input;
 	}
 }

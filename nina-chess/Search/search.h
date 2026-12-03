@@ -56,30 +56,9 @@ forceinline Score GetScoreFromTranspositionTable(const Position& position,
 
 class IncrementalUpdater
 {
-	// Move generation update is tricky, because it might not happen on every node (as we might return prematurely)
-	// so we can't undo it on every single node, as we don't know whether we've hit the update or not
-	// this object just ensures that if move generation update was done, it will be undone on the next return
-	struct MoveGenerationUpdateGuard
-	{
-		forceinline constexpr MoveGenerationUpdateGuard(MoveGenerationUpdateGuard&& other)
-		{
-			m_Evaluator = other.m_Evaluator;
-			other.m_Evaluator = nullptr;
-		}
-		forceinline constexpr MoveGenerationUpdateGuard(Evaluator* evaluator) : m_Evaluator(evaluator) {}
-		forceinline constexpr ~MoveGenerationUpdateGuard()
-		{
-			if(m_Evaluator)
-				m_Evaluator->UndoUpdate();
-		}
-
-	private:
-		Evaluator* m_Evaluator;
-	};
 public:
 
-	IncrementalUpdater(Evaluator& evaluator, PositionStack& positionStack, IndividualSearchContext& searchContext) :
-		m_Evaluator(evaluator),
+	IncrementalUpdater(PositionStack& positionStack, IndividualSearchContext& searchContext) :
 		m_PositionStack(positionStack),
 		m_SearchContext(searchContext)
 	{}
@@ -97,31 +76,103 @@ public:
 	}
 
 	template<Color sideToMove>
-	const std::pair<MoveList&, MoveGenerationUpdateGuard> GenerateMoves()
+	MoveList& GenerateMoves()
 	{
-		auto& moveList = m_PositionStack.GetMoveList<sideToMove>();
-
-		return std::pair<MoveList&, MoveGenerationUpdateGuard>( moveList, MoveGenerationUpdate<sideToMove>(moveList));
+		return m_PositionStack.GetMoveList<sideToMove>();
 	}
 
-	template<Color sideToMove>
-	[[nodiscard]] [[maybe_unused]] forceinline constexpr MoveGenerationUpdateGuard MoveGenerationUpdate(const MoveList& moveList)
-	{
-		auto& currentPosition = m_PositionStack.GetCurrentPosition();
-		m_Evaluator.IncrementalUpdate<sideToMove>(currentPosition, moveList);
-
-		return MoveGenerationUpdateGuard(&m_Evaluator);
-	}
 private:
-	Evaluator& m_Evaluator;
 	PositionStack& m_PositionStack;
 	IndividualSearchContext& m_SearchContext;
+};
+
+template<Color sideToMove>
+inline Score QSearch(AlphaBeta alphaBeta, PositionStack& positionStack, Evaluator& evaluator, IndividualSearchContext& searchContext)
+{
+	IncrementalUpdater incrementalUpdater(positionStack, searchContext);
+
+	auto& nodes = searchContext.Nodes;
+	auto& cancellationPolicy = static_cast<SharedSearchContext&>(searchContext).GetCancellationPolicy();
+
+	constexpr Color oppositeSide = GetOppositeColor<sideToMove>();
+	const Position& position = positionStack.GetCurrentPosition();
+
+	if ((nodes & 0xFFF) == 0xFFF)
+		if (cancellationPolicy.CheckForAbort(nodes))
+			return Score::UNKNOWN;
+
+	const auto& moveList = incrementalUpdater.GenerateMoves<sideToMove>();
+	nodes++;
+
+	Score score = evaluator.Evaluate<sideToMove>(position, moveList, searchContext.GetSearchDepth());
+	ValidateScore(score);
+
+	if (score >= alphaBeta.Beta)
+	{
+		return alphaBeta.Beta;
+	}
+	if (score > alphaBeta.Alpha)
+	{
+		alphaBeta.Alpha = score;
+	}
+
+	for (uint32_t moveIndex = 0; moveIndex < moveList.GetNumMoves(); moveIndex++)
+	{
+		const Move& currentMove = moveList[moveIndex];
+		if (!currentMove.IsCapture())
+			continue;
+
+		incrementalUpdater.MakeMoveUpdate(currentMove);
+		score = -QSearch<oppositeSide>(alphaBeta.Invert(), positionStack, evaluator, searchContext);
+		incrementalUpdater.UndoMoveUpdate();
+
+		if (cancellationPolicy.IsAborted())
+		{
+			return Score::UNKNOWN;
+		}
+
+		ValidateScore(score);
+
+		if (score >= alphaBeta.Beta)
+		{
+			return alphaBeta.Beta;
+		}
+		if (score > alphaBeta.Alpha)
+		{
+			alphaBeta.Alpha = score;
+		}
+	}
+
+	return alphaBeta.Alpha;
+}
+
+class CheckExtensionGuard
+{
+public:
+	forceinline CheckExtensionGuard(IndividualSearchContext& searchContext, const bool isInCheck) :
+		m_SearchContext(isInCheck && searchContext.GetSearchDepth() < MAX_PLY ? &searchContext : nullptr)
+	{
+		if (m_SearchContext)
+			m_SearchContext->Extension();
+	}
+
+	forceinline ~CheckExtensionGuard()
+	{
+		if (m_SearchContext)
+			m_SearchContext->UndoExtension();
+	}
+
+	CheckExtensionGuard(const CheckExtensionGuard&) = delete;
+	CheckExtensionGuard& operator=(const CheckExtensionGuard&) = delete;
+
+private:
+	IndividualSearchContext* m_SearchContext;
 };
 
 template<Color sideToMove, bool isRootNode = false>
 inline Score Search(AlphaBeta alphaBeta, PositionStack& positionStack, Evaluator& evaluator, IndividualSearchContext& searchContext)
 {
-	IncrementalUpdater incrementalUpdater(evaluator, positionStack, searchContext);
+	IncrementalUpdater incrementalUpdater(positionStack, searchContext);
 
 	auto& nodes = searchContext.Nodes;
 	auto& cancellationPolicy = static_cast<SharedSearchContext&>(searchContext).GetCancellationPolicy();
@@ -156,12 +207,17 @@ inline Score Search(AlphaBeta alphaBeta, PositionStack& positionStack, Evaluator
 		return score;
 	}
 
-	// is leaf node for another reason
-	[[maybe_unused]] const auto&& [moveList, guard] = incrementalUpdater.GenerateMoves<sideToMove>();
-	
-	if (searchContext.GetRemainingDepth() == 0 || moveList.GetNumMoves() == 0)
+	if (searchContext.GetRemainingDepth() == 0)
 	{
-		score = evaluator.Evaluate<sideToMove>(moveList, searchContext.GetSearchDepth());
+		return QSearch<sideToMove>(alphaBeta, positionStack, evaluator, searchContext);
+	}
+
+	// is leaf node for another reason
+	const auto& moveList = incrementalUpdater.GenerateMoves<sideToMove>();
+
+	if (moveList.GetNumMoves() == 0)
+	{
+		score = evaluator.Evaluate<sideToMove>(position, moveList, searchContext.GetSearchDepth());
 		ValidateScore(score);
 
 		const TranspositionTableEntry entry = { position.Hash, score, searchContext.GetRemainingDepth(), Move(), TTFlag::EXACT };
@@ -175,6 +231,8 @@ inline Score Search(AlphaBeta alphaBeta, PositionStack& positionStack, Evaluator
 	TTFlag transpositionTableEntryFlag = TTFlag::ALPHA;
 	Move bestMove;
 	Score bestValue = Score::NEGATIVE_INF;
+
+	[[maybe_unused]] CheckExtensionGuard checkExtensionGuard(searchContext, moveList.MoveListMisc.Checkers != 0);
 
 	for (uint32_t moveIndex = 0; moveIndex < moveList.GetNumMoves(); moveIndex++)
 	{
@@ -190,6 +248,7 @@ inline Score Search(AlphaBeta alphaBeta, PositionStack& positionStack, Evaluator
 		}
 
 		ValidateScore(score);
+
 
 		if (score > bestValue)
 		{
@@ -212,7 +271,7 @@ inline Score Search(AlphaBeta alphaBeta, PositionStack& positionStack, Evaluator
 		}
 	}
 
-	const TranspositionTableEntry entry = { position.Hash, score, searchContext.GetRemainingDepth(), bestMove, transpositionTableEntryFlag };
+	const TranspositionTableEntry entry = { position.Hash, alphaBeta.Alpha, searchContext.GetRemainingDepth(), bestMove, transpositionTableEntryFlag };
 	transpositionTable.Insert(entry, isRootNode);
 
 	return alphaBeta.Alpha;

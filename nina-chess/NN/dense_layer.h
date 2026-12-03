@@ -13,7 +13,9 @@
 #include <pmmintrin.h>
 #include <random>
 
-template<int inputNeurons, int outputNeurons, ActivationFunction activationFunction = ActivationFunction::RELU>
+// i was having fun with simd residuals just to learn you can put residuals into weights with identity matrix?? ??
+// that's so cool, so the residual code is dead code, but it's still cool
+template<int inputNeurons, int outputNeurons, ActivationFunction activationFunction = ActivationFunction::RELU, bool residual = false>
 class DenseLayer
 {
 public:
@@ -21,6 +23,7 @@ public:
 	// AVX2 and AVX512 implementation parses a few input vectors at once
 	// 8 is a number found through trial and error on my hardware to be correct
 	static constexpr size_t INPUT_VECTORS_PARSED = 8;
+	static constexpr bool isDoubleResidual = residual && (inputNeurons == outputNeurons * 2);
 
 	alignas(CACHE_LINE_SIZE) SimdPack Weights[NUM_INPUT_PACKS][outputNeurons];
 	alignas(CACHE_LINE_SIZE) float Biases[outputNeurons];
@@ -30,6 +33,9 @@ public:
 	{
 		static_assert((inputNeurons % FLOATS_PER_REGISTER) == 0,
 			"Incorrect dense layer input size, must be a multiple of FLOATS_PER_REGISTER (4/8/16 depending on SSE/AVX2/AVX512 architecture)");
+
+		static_assert((residual && ((inputNeurons == outputNeurons) || isDoubleResidual)) || !residual,
+			"Residual connections are not possible, sorry, good luck next time!");
 	}
 
 	forceinline void ReadWeights(std::ifstream& weightsFile)
@@ -43,16 +49,17 @@ public:
 				const int inputPack = inputNeuronIndex / FLOATS_PER_REGISTER;
 				const int inputInPack = inputNeuronIndex % FLOATS_PER_REGISTER;
 
-				Weights[inputPack][outputNeuronIndex][inputInPack] =
-					weightsFromFile[inputNeuronIndex * outputNeurons + outputNeuronIndex];
+				Weights[inputPack][outputNeuronIndex][(const uint64_t)inputInPack] =
+					weightsFromFile[(uint64_t)inputNeuronIndex * outputNeurons + outputNeuronIndex];
 			}
 		}
 		weightsFile.read((char*)Biases, sizeof(Biases));
 	}
 
 	forceinline void InitializeWeights();
+	forceinline void RandomizeWeights();
 
-	forceinline float* Forward(const float* input)
+	forceinline float* Forward(const float* __restrict input)
 	{
 		// no matter what, the output is biases + input * weights
 		// input * weights get calculated later depending on architecture
@@ -62,8 +69,21 @@ public:
 	}
 
 private:
+	forceinline constexpr void ApplyResidual(const SimdVector& inputVector, [[maybe_unused]] const SimdVector nextInputVector, const int inputIndex)
+	{
+		if constexpr (residual && !isDoubleResidual)
+		{
+			SimdStore(&Output[inputIndex], SimdAdd(inputVector, SimdLoad(&Output[inputIndex])));
+		}
+		else if constexpr (isDoubleResidual)
+		{
+			SimdVector pairwiseAverage = SimdPairwiseAvg(inputVector, nextInputVector);
+			SimdStore(&Output[inputIndex/2], SimdAdd(pairwiseAverage, SimdLoad(&Output[inputIndex/2])));
+		}
+	}
+
 	template<int packsInPass>
-	forceinline void forwardAvxPass(const float* input, const int weightsBaseIndex)
+	forceinline void forwardAvxPass(const float* __restrict input, const int weightsBaseIndex, const int inputGlobalIndex)
 	{
 		SimdVector inputs[packsInPass];
 		for (int inputVector = 0, inputIndex = 0; inputVector < packsInPass;
@@ -71,6 +91,12 @@ private:
 		{
 			inputs[inputVector] = SimdLoad(&input[inputIndex]);
 			inputs[inputVector] = ApplyActivation<activationFunction>(inputs[inputVector]);
+		}
+
+		for (int inputVector = 0, inputIndex = 0; inputVector < packsInPass;
+			inputVector += isDoubleResidual ? 2 : 1, inputIndex += FLOATS_PER_REGISTER * (isDoubleResidual ? 2 : 1))
+		{
+			ApplyResidual(inputs[inputVector], inputs[inputVector + (isDoubleResidual ? 1 : 0)], inputGlobalIndex + inputIndex);
 		}
 
 		for (int outputNode = 0; outputNode < outputNeurons; outputNode++)
@@ -93,9 +119,10 @@ private:
 
 			Output[outputNode] += SimdHorizontalSum(outputSum);
 		}
+
 	}
 
-	forceinline float* forwardAvx(const float* input)
+	forceinline float* forwardAvx(const float* __restrict input)
 	{
 		static constexpr int inputPacksPerPass = ((NUM_INPUT_PACKS < INPUT_VECTORS_PARSED) ? NUM_INPUT_PACKS : INPUT_VECTORS_PARSED);
 		static constexpr int numFullPasses = NUM_INPUT_PACKS / inputPacksPerPass;
@@ -105,18 +132,19 @@ private:
 		for (int inputPass = 0; inputPass < numFullPasses; inputPass++,
 			flatInputIndex += FLOATS_PER_REGISTER * inputPacksPerPass)
 		{
-			forwardAvxPass<inputPacksPerPass>(&input[flatInputIndex], inputPass * inputPacksPerPass);
+			forwardAvxPass<inputPacksPerPass>(&input[flatInputIndex], inputPass * inputPacksPerPass, flatInputIndex);
 		}
 
 		if constexpr (remainderPacks > 0)
 		{
-			forwardAvxPass<remainderPacks>(&input[flatInputIndex], numFullPasses * inputPacksPerPass);
+			forwardAvxPass<remainderPacks>(&input[flatInputIndex], numFullPasses * inputPacksPerPass, flatInputIndex);
 		}
 
 		return Output;
 	}
 	// in case the output layer has at least 4 neurons, we can optimize in a neat little way
-	forceinline float* forwardMulti(const float* input)
+	// not that neat actually, but here because it's so cute I did it so cute
+	forceinline float* forwardMulti(const float* __restrict input)
 	{
 		for (int inputPack = 0, inputNeuronIndex = 0; inputPack < NUM_INPUT_PACKS; inputPack++, inputNeuronIndex += 4)
 		{
@@ -170,7 +198,8 @@ private:
 	}
 
 	// in case the output layer has only 1 neuron, we can't optimize it in that neat little way
-	forceinline float* forwardSingle(const float* input)
+	// also cute but smol
+	forceinline float* forwardSingle(const float* __restrict input)
 	{
 		// there is only one output neuron
 		constexpr int outputNeuronIndex = 0;
@@ -203,21 +232,27 @@ private:
 	}
 };
 
-template<int inputNeurons, int outputNeurons, ActivationFunction activationFunction>
-forceinline void DenseLayer<inputNeurons, outputNeurons, activationFunction>::InitializeWeights()
+
+template<int inputNeurons, int outputNeurons, ActivationFunction activationFunction, bool residual>
+forceinline void DenseLayer<inputNeurons, outputNeurons, activationFunction, residual>::RandomizeWeights()
 {
-	Xorshift64 prng(0xBEEF);
+	Xorshift64 rng;
+
 	const float bound = 1.f / std::sqrt(static_cast<float>(inputNeurons));
 	std::uniform_real_distribution<float> weightDist(-bound, bound);
-	std::memset(Biases, 0, sizeof(Biases));
+
+	for (int outputNeuronIndex = 0; outputNeuronIndex < outputNeurons; outputNeuronIndex++)
+	{
+		Biases[outputNeuronIndex] = weightDist(rng);
+	}
+		
 	for (size_t inputNeuronIndex = 0; inputNeuronIndex < inputNeurons; inputNeuronIndex++)
 	{
 		const size_t currInputPack = inputNeuronIndex / FLOATS_PER_REGISTER;
 		const size_t neuronInPackIndex = inputNeuronIndex % FLOATS_PER_REGISTER;
 		for (int outputNeuronIndex = 0; outputNeuronIndex < outputNeurons; outputNeuronIndex++)
 		{
-			float randomVal = weightDist(prng);
-			Weights[currInputPack][outputNeuronIndex][neuronInPackIndex] = randomVal;
+			Weights[currInputPack][outputNeuronIndex][neuronInPackIndex] = weightDist(rng);
 		}
 	}
 }

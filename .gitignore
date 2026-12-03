@@ -418,3 +418,12 @@ FodyWeavers.xsd
 /book.bin
 /data.bin
 /shuffled.bin
+/book/book.bin.bak-pre-ply10
+/book/candidates.tsv
+/book/journal.jsonl
+/book/run.err
+/book/run_balanced.err
+/book/run_ply10.err
+*.bin
+*.binlc0eval
+*.bin_res

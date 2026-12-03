@@ -4,6 +4,8 @@
 #include <immintrin.h>
 
 forceinline float SimdHorizontalSum(const SimdVector& input);
+template<size_t size>
+forceinline void SumMemoryFloats(const float* __restrict input, float* __restrict output);
 
 #ifdef __AVX512F__
 forceinline float SimdHorizontalSum(const SimdVector& input)
@@ -105,3 +107,55 @@ forceinline float SimdHorizontalSum(const SimdVector& input)
 	return _mm_cvtss_f32(sum);
 }
 #endif
+
+template<size_t size, bool negative>
+forceinline void SumMemoryFloats(const float* __restrict input, float* __restrict output)
+{
+	static constexpr size_t biggestRegisterSize = FLOATS_PER_REGISTER;
+	static constexpr size_t numFullRegisters = size / biggestRegisterSize;
+	static constexpr size_t remainingFloats = size % biggestRegisterSize;
+	for (size_t fullRegisterIndex = 0; fullRegisterIndex < numFullRegisters; fullRegisterIndex++)
+	{
+		const SimdVector inputVector = SimdLoad(input + fullRegisterIndex * biggestRegisterSize);
+		const SimdVector outputVector = SimdLoad(output + fullRegisterIndex * biggestRegisterSize);
+		const SimdVector sumVector = negative ? SimdSub(outputVector, inputVector) : SimdAdd(inputVector, outputVector);
+		SimdStore(output + fullRegisterIndex * biggestRegisterSize, sumVector);
+	}
+
+	static constexpr size_t halfRegisterSize = biggestRegisterSize / 2;
+	static constexpr size_t halfHalfRegisterSize = biggestRegisterSize / 4;
+	if constexpr (remainingFloats >= halfRegisterSize)
+	{
+		const SimdVector inputVector = SimdLoad(input + numFullRegisters * biggestRegisterSize);
+		const SimdVector outputVector = SimdLoad(output + numFullRegisters * biggestRegisterSize);
+		const SimdVector sumVector = negative ? SimdSub(outputVector, inputVector) : SimdAdd(inputVector, outputVector);
+		SimdStore(output + numFullRegisters * biggestRegisterSize, sumVector);
+	}
+	static constexpr size_t remainingAfterHalfRegister = (remainingFloats >= halfRegisterSize) ? (remainingFloats - halfRegisterSize) : remainingFloats;
+
+	if constexpr (remainingAfterHalfRegister >= halfHalfRegisterSize)
+	{
+		const SimdVector inputVector = SimdLoad(input + numFullRegisters * biggestRegisterSize + halfRegisterSize);
+		const SimdVector outputVector = SimdLoad(output + numFullRegisters * biggestRegisterSize + halfRegisterSize);
+		const SimdVector sumVector = negative ? SimdSub(outputVector, inputVector) : SimdAdd(inputVector, outputVector);
+		SimdStore(output + numFullRegisters * biggestRegisterSize + halfRegisterSize, sumVector);
+	}
+
+	static constexpr size_t remainingAfterHalfHalfRegister = (remainingAfterHalfRegister >= halfHalfRegisterSize) ? (remainingAfterHalfRegister - halfHalfRegisterSize) : remainingAfterHalfRegister;
+	if constexpr (remainingAfterHalfHalfRegister > 0)
+	{
+		for (size_t remainingIndex = 0; remainingIndex < remainingAfterHalfHalfRegister; remainingIndex++)
+		{
+			if constexpr (negative)
+			{
+				output[numFullRegisters * biggestRegisterSize + halfRegisterSize + halfHalfRegisterSize + remainingIndex] -=
+					input[numFullRegisters * biggestRegisterSize + halfRegisterSize + halfHalfRegisterSize + remainingIndex];
+			}
+			else
+			{
+				output[numFullRegisters * biggestRegisterSize + halfRegisterSize + halfHalfRegisterSize + remainingIndex] +=
+					input[numFullRegisters * biggestRegisterSize + halfRegisterSize + halfHalfRegisterSize + remainingIndex];
+			}
+		}
+	}
+}

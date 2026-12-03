@@ -4,4 +4,9 @@ https://web.archive.org/web/20071026090003/http://www.brucemo.com/compchess/prog
 
 accumulator idea from NNUE (but avx code 100% original)
 
-AI generated code - Game generation baseline (about 50/50 my code/AI), game generation tests, scripts/sync_filters.py script to match visual studio filters to filesystem. 
+AI generated code - it's just unbearably bad, I tried using it for chores like writing game gen but I ended up
+rewriting everything myself. The only AI generated code left are progress bars as my neurodivergence does not let me make them pretty
+
+silly tools like visualisers and book gen are also AI generated
+
+Fathom https://github.com/jdart1/Fathom (MIT, nina-chess/External/Fathom) - Syzygy tablebase probing used in game generation

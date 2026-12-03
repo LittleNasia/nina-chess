@@ -22,6 +22,8 @@ public:
 	inline static constexpr size_t CHECKERS_INDEX = PINNERS_INDEX + 1;
 	inline static constexpr size_t ATTACKED_SQUARES_INDEX = CHECKERS_INDEX + 1;
 	inline static constexpr size_t NUM_MOVELIST_MISC_FEATURES = ATTACKED_SQUARES_INDEX - MOVELIST_MISC_START + 1;
+	inline static constexpr uint32_t RANK_MIRROR_MASK = 56;
+	inline static constexpr uint32_t CASTLING_COLOR_SWAP_MASK = 2;
 
 	forceinline constexpr ChessBitboardFeatureIterator(const BoardFeatures& boardFeatures, const MoveListMiscellaneous& moveListMiscellaneous);
 
@@ -31,6 +33,8 @@ public:
 	forceinline constexpr Bitboard Get(const size_t index) const;
 
 	static consteval size_t NumBitboardFeatures();
+	forceinline static constexpr size_t MirrorBitboardIndex(const size_t bitboardIndex);
+	forceinline static constexpr uint32_t MirrorFeatureInBitboardIndex(const size_t bitboardIndex, const uint32_t featureInBitboardIndex);
 
 private:
 	const BoardFeatures& m_BoardFeatures;
@@ -46,6 +50,22 @@ forceinline constexpr ChessBitboardFeatureIterator::ChessBitboardFeatureIterator
 consteval size_t ChessBitboardFeatureIterator::NumBitboardFeatures()
 {
 	return ATTACKED_SQUARES_INDEX + 1;
+}
+
+forceinline constexpr size_t ChessBitboardFeatureIterator::MirrorBitboardIndex(const size_t bitboardIndex)
+{
+	if (bitboardIndex < BLACK_PIECES_START)
+		return bitboardIndex + NUM_SIDE_FEATURES;
+	if (bitboardIndex < EN_PASSANT_INDEX)
+		return bitboardIndex - NUM_SIDE_FEATURES;
+	return bitboardIndex;
+}
+
+forceinline constexpr uint32_t ChessBitboardFeatureIterator::MirrorFeatureInBitboardIndex(const size_t bitboardIndex, const uint32_t featureInBitboardIndex)
+{
+	if (bitboardIndex == CASTLING_INDEX)
+		return featureInBitboardIndex ^ CASTLING_COLOR_SWAP_MASK;
+	return featureInBitboardIndex ^ RANK_MIRROR_MASK;
 }
 
 forceinline constexpr Bitboard ChessBitboardFeatureIterator::Get(const size_t index) const

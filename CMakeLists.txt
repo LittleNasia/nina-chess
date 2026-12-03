@@ -8,20 +8,23 @@ set_property(CACHE SIMD_ARCH PROPERTY STRINGS SSE3 AVX2 AVX512)
 
 set(ARTIFACTS_DIR ${CMAKE_SOURCE_DIR}/.artifacts/cmake/${SIMD_ARCH})
 
-set(SOURCE_FILES ./nina-chess/SourceFiles/bench_main.cpp
-        ./nina-chess/SourceFiles/nina-chess.cpp
-        ./nina-chess/SourceFiles/test_main.cpp
-        ./nina-chess/SourceFiles/uci.cpp
-        ./nina-chess/SourceFiles/game_generation_main.cpp )
-include_directories(${CMAKE_SOURCE_DIR}/nina-chess)
+set(SOURCE_FILES ./nina-chess/bench_main.cpp
+        ./nina-chess/nina-chess.cpp
+        ./nina-chess/test_main.cpp
+        ./nina-chess/uci.cpp
+        ./nina-chess/game_generation_main.cpp
+        ./nina-chess/SourceFiles/data_generation_main.cpp
+        ./nina-chess/fathom.cpp )
+include_directories(${CMAKE_SOURCE_DIR}/nina-chess ${CMAKE_SOURCE_DIR}/nina-chess/External/Fathom)
 
 add_executable(nina-chess ${SOURCE_FILES})
 add_executable(bench ${SOURCE_FILES})
 add_executable(test ${SOURCE_FILES})
 add_executable(debug ${SOURCE_FILES})
 add_executable(gamegen ${SOURCE_FILES})
+add_executable(datagen ${SOURCE_FILES})
 
-foreach(target nina-chess bench test debug gamegen)
+foreach(target nina-chess bench test debug gamegen datagen)
     foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
         set_target_properties(${target} PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY_${config} ${ARTIFACTS_DIR}/${target})
@@ -45,6 +48,9 @@ target_compile_definitions(debug PUBLIC
 target_compile_definitions(gamegen PUBLIC
         ADD_DEBUG_CODE=false
         _GAMEGEN)
+target_compile_definitions(datagen PUBLIC
+        ADD_DEBUG_CODE=false
+        _DATAGEN)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     if(SIMD_ARCH STREQUAL "SSE3")
@@ -63,6 +69,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(test PRIVATE ${RELEASE_GCC_FLAGS})
     target_compile_options(debug PRIVATE ${ALL_TARGET_GCC_FLAGS})
     target_compile_options(gamegen PRIVATE ${RELEASE_GCC_FLAGS})
+    target_compile_options(datagen PRIVATE ${RELEASE_GCC_FLAGS})
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     if(SIMD_ARCH STREQUAL "SSE3")
         set(SIMD_FLAGS -msse3)
@@ -81,6 +88,7 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     target_compile_options(test PRIVATE ${RELEASE_CLANG_FLAGS})
     target_compile_options(debug PRIVATE ${ALL_TARGET_CLANG_FLAGS})
     target_compile_options(gamegen PRIVATE ${RELEASE_CLANG_FLAGS})
+    target_compile_options(datagen PRIVATE ${RELEASE_CLANG_FLAGS})
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     if(SIMD_ARCH STREQUAL "AVX2")
         set(SIMD_FLAGS /arch:AVX2)
@@ -95,4 +103,5 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(test PRIVATE ${SIMD_FLAGS})
     target_compile_options(debug PRIVATE ${SIMD_FLAGS})
     target_compile_options(gamegen PRIVATE ${SIMD_FLAGS})
+    target_compile_options(datagen PRIVATE ${SIMD_FLAGS})
 endif()

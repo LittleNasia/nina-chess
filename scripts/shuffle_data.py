@@ -1,10 +1,11 @@
 """
 Removes duplicate positions and shuffles a game generation data file.
-Deduplication is based on the 25 bitboard features (first 200 bytes of each entry).
+Deduplication is based on the 25 bitboard features (first 200 bytes of each entry) and on the side to move:
+positions with different side to move are never merged.
 For duplicates, SearchScore and Result are averaged across all occurrences.
 
 Entry layout (216 bytes):
-  [0..199]   Features    25 x uint64  (dedup key)
+  [0..199]   Features    25 x uint64  (dedup key, together with SideToMove)
   [200..203] SearchScore int32        (averaged)
   [204..207] BestMove    uint32       (kept from first)
   [208..211] Result      uint32       (averaged)
@@ -57,25 +58,26 @@ def main():
 
     print(f"Loaded {total_entries} entries ({len(data) / (1024 * 1024):.1f} MB)")
 
-    # Group by features, accumulate scores for averaging
-    # For each unique feature set, store: (score_sum, result_sum, count, best_move, side_to_move)
+    # Group by features and side to move, accumulate scores for averaging
+    # For each unique key, store: (score_sum, result_sum, count, best_move, side_to_move)
     groups = {}
     for entry_index in range(total_entries):
         offset = entry_index * ENTRY_SIZE
         features, search_score, best_move, result, side_to_move = parse_entry(data, offset)
+        key = (features, side_to_move)
 
-        if features in groups:
-            score_sum, result_sum, count, first_best_move, first_side_to_move = groups[features]
-            groups[features] = (score_sum + search_score, result_sum + result, count + 1, first_best_move, first_side_to_move)
+        if key in groups:
+            score_sum, result_sum, count, first_best_move, first_side_to_move = groups[key]
+            groups[key] = (score_sum + search_score, result_sum + result, count + 1, first_best_move, first_side_to_move)
         else:
-            groups[features] = (search_score, result, 1, best_move, side_to_move)
+            groups[key] = (search_score, result, 1, best_move, side_to_move)
 
     duplicates_removed = total_entries - len(groups)
     print(f"Removed {duplicates_removed} duplicates, {len(groups)} unique entries remain")
 
     # Build averaged entries
     entries = []
-    for features, (score_sum, result_sum, count, best_move, side_to_move) in groups.items():
+    for (features, _), (score_sum, result_sum, count, best_move, side_to_move) in groups.items():
         averaged_score = round(score_sum / count)
         averaged_result = round(result_sum / count)
         entries.append(build_entry(features, averaged_score, best_move, averaged_result, side_to_move))

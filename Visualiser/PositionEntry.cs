@@ -129,9 +129,9 @@ public class PositionEntry
 
 	public static string ResultName(uint result) => result switch
 	{
-		0 => "Black Win",
+		0 => "Loss (side to move)",
 		1 => "Draw",
-		2 => "White Win",
+		2 => "Win (side to move)",
 		_ => "Unknown"
 	};
 

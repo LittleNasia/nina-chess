@@ -12,8 +12,6 @@ int main()
 		return 1;
 	if (!TestSearch(false))
 		return 1;
-	if (!TestGameGeneration())
-		return 1;
 }
 
 #endif

@@ -11,6 +11,8 @@ inline constexpr bool IS_DEBUG = true;
 inline constexpr bool IS_DEBUG = ADD_DEBUG_CODE;
 #endif
 
+inline constexpr bool LAZY_UNDO_MOVE = true;
+
 #define DEBUG_IF(x) if constexpr(IS_DEBUG) if (x)
 #define DEBUG_ASSERT(x) DEBUG_IF(!(x)) throw std::runtime_error("Assertion failed: " #x)
 
@@ -20,6 +22,7 @@ inline constexpr int32_t invalidInt = std::numeric_limits<int32_t>::max();
 // forceinlining everything doesn't seem to give performance benefits anymore
 // maybe not anymore, forceinlining everything seems to be the way to go now for some reason ? ? ?
 // there are functions that probably still shouldn't be inlined but forceinline as a default seems fine now
+// but gcc and clang kinda slay with inlining so let's give them fredom, but msvc no does zzz
 #if defined(__clang__)
 #define forceinline inline
 #elif defined(__GNUC__) || defined(__GNUG__)

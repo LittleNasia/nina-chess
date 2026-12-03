@@ -39,7 +39,7 @@ struct UciDefaultSettings
 	inline static constexpr uint64_t HashSize = 16;
 	inline static constexpr uint64_t MinimalHashSize = 1;
 	inline static constexpr uint64_t MaximalHashSize = 1 << 30;
-	inline static const std::string WeightsFilename = "weights";
+	inline static const std::string WeightsFilename = std::string(WEIGHTS_FILENAME);
 };
 
 struct UciState
@@ -49,7 +49,7 @@ struct UciState
 		WeightsFilename{ UciDefaultSettings::WeightsFilename },
 		SearchRunning{},
 		SearchThread{},
-		UciEvaluator(std::make_unique<Evaluator>(WeightsFilename)),
+		UciEvaluator(std::make_unique<Evaluator>()),
 		UciPositionStack(std::make_unique<PositionStack>()),
 		UciTranspositionTable(std::make_unique<TranspositionTable>(HashSize))
 	{
@@ -95,7 +95,6 @@ void Ucinewgame()
 {
 	currentState.UciTranspositionTable = std::make_unique<TranspositionTable>(currentState.HashSize);
 	currentState.UciPositionStack->Reset(Position());
-	currentState.UciEvaluator->Reset(*currentState.UciPositionStack);
 }
 
 void SearchThreadFunction(const TimePoint& search_start_timepoint, const SearchConstraints& search_constraints)
@@ -223,7 +222,7 @@ UciMove ParseMove(const std::string& move)
 	return { moveFromIndex, moveToIndex };
 }
 
-void FindAndMakeUciMove(const Position& position, const MoveList& moveList, const UciMove& uciMove)
+void FindAndMakeUciMove(const MoveList& moveList, const UciMove& uciMove)
 {
 	for (uint32_t moveId = 0; moveId < moveList.GetNumMoves(); moveId++)
 	{
@@ -233,19 +232,7 @@ void FindAndMakeUciMove(const Position& position, const MoveList& moveList, cons
 			if (uciMove.PromotionPieceType != PIECE_TYPE_NONE && currentMove.PromotionPieceType() != uciMove.PromotionPieceType)
 				continue;
 
-			if (position.SideToMove == WHITE)
-			{
-				currentState.UciPositionStack->MakeMove(currentMove);
-				auto& currentPosMoveList = currentState.UciPositionStack->GetMoveList();
-				currentState.UciEvaluator->IncrementalUpdate<WHITE>(currentState.UciPositionStack->GetCurrentPosition(), currentPosMoveList);
-			}
-			else
-			{
-				currentState.UciPositionStack->MakeMove(currentMove);
-				auto& currentPosMoveList = currentState.UciPositionStack->GetMoveList();
-				currentState.UciEvaluator->IncrementalUpdate<BLACK>(currentState.UciPositionStack->GetCurrentPosition(), currentPosMoveList);
-			}
-
+			currentState.UciPositionStack->MakeMove(currentMove);
 			return;
 		}
 	}
@@ -275,19 +262,7 @@ void FindCastlingMoveFallback(const Position& position, const MoveList& moveList
 					||
 					(curr_move.IsQueensideCastling() && isQueensideCastling))
 				{
-					if (position.SideToMove == WHITE)
-					{
-						currentState.UciPositionStack->MakeMove(curr_move);
-						auto& currentPosMoveList = currentState.UciPositionStack->GetMoveList();
-						currentState.UciEvaluator->IncrementalUpdate<WHITE>(currentState.UciPositionStack->GetCurrentPosition(), currentPosMoveList);
-					}
-					else
-					{
-						currentState.UciPositionStack->MakeMove(curr_move);
-						auto& currentPosMoveList = currentState.UciPositionStack->GetMoveList();
-						currentState.UciEvaluator->IncrementalUpdate<BLACK>(currentState.UciPositionStack->GetCurrentPosition(), currentPosMoveList);
-					}
-
+					currentState.UciPositionStack->MakeMove(curr_move);
 					return;
 				}
 			}
@@ -310,7 +285,7 @@ void parse_moves(std::stringstream& input)
 
 		try
 		{
-			FindAndMakeUciMove(lastPosition, currentPositionMoveList, move);
+			FindAndMakeUciMove(currentPositionMoveList, move);
 		}
 		catch(...)
 		{
@@ -332,7 +307,6 @@ void Setposition(std::stringstream& input)
 			if (!currentFen.empty())
 			{
 				currentState.UciPositionStack->Reset(Position::ParseFen(currentFen));
-				currentState.UciEvaluator->Reset(*currentState.UciPositionStack);
 			}
 
 			parse_moves(input);
@@ -340,7 +314,6 @@ void Setposition(std::stringstream& input)
 		else if (token == "startpos")
 		{
 			currentState.UciPositionStack->Reset(Position());
-			currentState.UciEvaluator->Reset(*currentState.UciPositionStack);
 		}
 		else if (parsingFen || token == "fen")
 		{
@@ -355,7 +328,6 @@ void Setposition(std::stringstream& input)
 	if (parsingFen)
 	{
 		currentState.UciPositionStack->Reset(Position::ParseFen(currentFen));
-		currentState.UciEvaluator->Reset(*currentState.UciPositionStack);
 	}
 }
 

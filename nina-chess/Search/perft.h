@@ -217,7 +217,7 @@ inline size_t TestSearch(const bool hideOutput, const size_t depthLimit)
 
 			searchConstraints.Depth = int(testPosition.Depth);
 			positionStack.SetCurrentPosition(Position::ParseFen(testPosition.Fen));
-			evaluator.Reset(positionStack);
+			evaluator.Reset();
 
 			SharedSearchContext searchContext(searchConstraints, std::chrono::high_resolution_clock().now(), transpositionTable);
 

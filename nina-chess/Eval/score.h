@@ -6,9 +6,11 @@
 enum class Score : int32_t
 {
 	NEGATIVE_INF = -10001,
+	MATED = -10000,
 	LOSS = -1000,
 	DRAW = 0,
 	WIN = 1000,
+	MATE = 10000,
 	POSITIVE_INF = 10001,
 	UNKNOWN = 10002
 };

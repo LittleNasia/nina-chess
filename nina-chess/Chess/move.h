@@ -39,6 +39,7 @@ public:
 	forceinline constexpr std::string GetUciPromotionPiece()		const;
 	forceinline constexpr bool		  IsKingsideCastling()			const { return GetMoveType() == MoveType::KINGSIDE_CASTLING; }
 	forceinline constexpr bool		  IsQueensideCastling()			const { return GetMoveType() == MoveType::QUEENSIDE_CASTLING; }
+	forceinline constexpr bool		  IsCapture()					const;
 	forceinline constexpr bool		  operator==(const Move& other) const { return m_EncodedMove == other.m_EncodedMove; }
 	forceinline constexpr explicit	  operator bool()				const;
 
@@ -58,6 +59,17 @@ forceinline constexpr Move::Move(const uint32_t from, const uint32_t to, const P
 	(promotionPieceType << PROMOTION_PIECE_OFFSET)
 	}
 {}
+
+forceinline constexpr bool Move::IsCapture() const
+{
+	const MoveType moveType = GetMoveType();
+	return moveType == MoveType::CAPTURE ||
+		moveType == MoveType::EN_PASSANT ||
+		moveType == MoveType::PROMOTION_TO_QUEEN_AND_CAPTURE ||
+		moveType == MoveType::PROMOTION_TO_ROOK_AND_CAPTURE ||
+		moveType == MoveType::PROMOTION_TO_BISHOP_AND_CAPTURE ||
+		moveType == MoveType::PROMOTION_TO_KNIGHT_AND_CAPTURE;
+}
 
 forceinline constexpr std::string Move::GetUciPromotionPiece() const
 {

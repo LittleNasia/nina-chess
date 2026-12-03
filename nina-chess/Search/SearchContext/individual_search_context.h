@@ -12,6 +12,8 @@ public:
 	forceinline constexpr operator SharedSearchContext&() { return m_SharedSearchContext; }
 	forceinline void MakeMove();
 	forceinline void UndoMove();
+	forceinline void Extension() { m_RemainingDepth++; }
+	forceinline void UndoExtension() { m_RemainingDepth--; }
 
 	forceinline int64_t GetSearchDepth() const { return m_SearchDepth; }
 	forceinline int64_t GetRemainingDepth() const { return m_RemainingDepth; }
